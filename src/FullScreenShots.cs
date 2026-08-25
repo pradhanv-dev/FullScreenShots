@@ -50,7 +50,8 @@ namespace FullScreenShots
         static DateTime _lastFire = DateTime.MinValue;
         static System.Drawing.Bitmap _bmp;
         static readonly object _capLock = new object();
-        static string _shutterWav;
+        static byte[] _shutterWav;
+        static System.Media.SoundPlayer _sp;   // kept rooted so async play survives
 
 #pragma warning disable 649   // fields are populated by the OS via Marshal.PtrToStructure
         struct KBDLLHOOKSTRUCT { public uint vkCode; public uint scanCode; public uint flags; public uint time; public IntPtr extraInfo; }
@@ -76,8 +77,6 @@ namespace FullScreenShots
             if (!createdNew) return;                 // already running
             try { SetProcessDPIAware(); } catch {}   // true pixel resolution on scaled displays
 
-            _shutterWav = FindShutterSound();
-
             var win = new HotkeyWindow();
             bool hkOk = false;
             try { hkOk = RegisterHotKey(win.Handle, 1, 0, VK_SNAPSHOT); } catch {}
@@ -88,6 +87,22 @@ namespace FullScreenShots
             Log((hkOk ? "HotKey registered. " : "HotKey NOT registered (using hook only). ")
               + (_hook != IntPtr.Zero ? "Low-level keyboard hook installed." : "HOOK INSTALLATION FAILED"));
 
+            // Cache the embedded shutter click into memory once.
+            try
+            {
+                using (var s = Shutter.Open())
+                {
+                    if (s != null)
+                    {
+                        _shutterWav = new byte[s.Length];
+                        int read = 0;
+                        while (read < _shutterWav.Length)
+                            read += s.Read(_shutterWav, read, _shutterWav.Length - read);
+                    }
+                }
+            }
+            catch { _shutterWav = null; }
+
             // Pre-warm: pay the one-time GDI+/JIT cost NOW so even the very
             // first press after login runs at full speed. (No file, no feedback.)
             try { Capture(saveFile: false, feedback: false); Log("Pre-warm done."); }
@@ -97,32 +112,6 @@ namespace FullScreenShots
         }
 
         // Pick a short, camera-like system sound across Windows versions.
-        static string FindShutterSound()
-        {
-            string windir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-            string[][] options =
-            {
-                new[] { "dm", "Camera Shutter.wav" },
-                new[] { "Ring05.wav" },          // short, subtle
-                new[] { "Windows Ding.wav" },    // universal fallback
-                new[] { "ding.wav" },
-            };
-            foreach (var opt in options)
-            {
-                if (opt.Length == 2)
-                {
-                    string p = Path.Combine(windir, "Media", opt[0], opt[1]);
-                    if (File.Exists(p)) return p;
-                }
-                else
-                {
-                    string p = Path.Combine(windir, "Media", opt[0]);
-                    if (File.Exists(p)) return p;
-                }
-            }
-            return null;   // silent mode if nothing found
-        }
-
         static IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam)
         {
             if (nCode >= 0 && (wParam == (IntPtr)WM_KEYDOWN || wParam == (IntPtr)WM_SYSKEYDOWN))
@@ -203,15 +192,15 @@ namespace FullScreenShots
             }
         }
 
-        // Runs on its own STA UI thread: ding + white flash + thumbnail toast.
+        // Runs on its own STA UI thread: shutter click + flash + thumbnail toast.
         static void ShowFeedback(System.Drawing.Bitmap shot, string fname)
         {
             try
             {
                 if (_shutterWav != null)
                 {
-                    var sp = new System.Media.SoundPlayer(_shutterWav);
-                    sp.Play();   // async, non-blocking
+                    _sp = new System.Media.SoundPlayer(new MemoryStream(_shutterWav));
+                    _sp.Play();   // async, non-blocking
                 }
             }
             catch {}

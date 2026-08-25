@@ -37,9 +37,15 @@ if not exist "%APPDIR%" mkdir "%APPDIR%"
 
 copy /y "%~dp0..\src\FullScreenShots.cs" "%APPDIR%\FullScreenShots.cs" >nul
 if errorlevel 1 ( echo [ERROR] Cannot read source file. & goto :fail )
+copy /y "%~dp0..\src\Shutter.cs" "%APPDIR%\Shutter.cs" >nul
+if errorlevel 1 ( echo [ERROR] Cannot read Shutter.cs. & goto :fail )
+copy /y "%~dp0..\assets\shutter.wav" "%APPDIR%\shutter.wav" >nul
+if errorlevel 1 ( echo [ERROR] Cannot read shutter.wav. & goto :fail )
 
 "%CSC%" /nologo /target:winexe /platform:AnyCPU /out:"%APPDIR%\FullScreenShots.exe" ^
-    /r:System.Windows.Forms.dll /r:System.Drawing.dll "%APPDIR%\FullScreenShots.cs"
+    /r:System.Windows.Forms.dll /r:System.Drawing.dll ^
+    /res:"%APPDIR%\shutter.wav",FullScreenShots.shutter.wav ^
+    "%APPDIR%\FullScreenShots.cs" "%APPDIR%\Shutter.cs"
 if errorlevel 1 ( echo [ERROR] Compilation failed. & goto :fail )
 echo [2/5] Compiled: %APPDIR%\FullScreenShots.exe
 
