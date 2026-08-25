@@ -1,0 +1,9 @@
+# Build artifacts
+*.exe
+*.pdb
+obj/
+bin/
+
+# OS junk
+Thumbs.db
+Desktop.ini
