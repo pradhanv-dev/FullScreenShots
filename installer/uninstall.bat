@@ -29,7 +29,7 @@ echo       Removing program files...
 rd /s /q "%LOCALAPPDATA%\FullScreenShots" 2>nul
 
 echo.
-echo  Removed everything except your screenshots.
+echo  Removed the app, task, shortcut, and registry override.
 echo  Your pictures are untouched in Pictures\Screenshots
 echo.
 if not defined AUTO pause
