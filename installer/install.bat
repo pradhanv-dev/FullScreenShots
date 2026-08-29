@@ -5,10 +5,11 @@ title FullScreenShots - Install
 REM /Y flag = non-interactive: disables Snipping Tool on PrtScn, no pauses.
 set "AUTO="
 if /I "%~1"=="/Y" set "AUTO=1"
+set "APP_VERSION=1.0.0"
 
 echo.
 echo  ============================================
-echo   FullScreenShots v1.0.0 - Install
+echo   FullScreenShots v%APP_VERSION% - Install
 echo   Press PrintScreen -^> full-screen PNG in
 echo   your Pictures\Screenshots folder
 echo  ============================================
@@ -41,6 +42,19 @@ copy /y "%~dp0..\src\Shutter.cs" "%APPDIR%\Shutter.cs" >nul
 if errorlevel 1 ( echo [ERROR] Cannot read Shutter.cs. & goto :fail )
 copy /y "%~dp0..\assets\shutter.wav" "%APPDIR%\shutter.wav" >nul
 if errorlevel 1 ( echo [ERROR] Cannot read shutter.wav. & goto :fail )
+
+if not exist "%APPDIR%\FullScreenShots.cs" (
+    echo [ERROR] Source file missing after copy.
+    goto :fail
+)
+if not exist "%APPDIR%\Shutter.cs" (
+    echo [ERROR] Shutter.cs missing after copy.
+    goto :fail
+)
+if not exist "%APPDIR%\shutter.wav" (
+    echo [ERROR] shutter.wav missing after copy.
+    goto :fail
+)
 
 "%CSC%" /nologo /target:winexe /platform:AnyCPU /out:"%APPDIR%\FullScreenShots.exe" ^
     /r:System.Windows.Forms.dll /r:System.Drawing.dll ^
@@ -105,7 +119,7 @@ schtasks /Change /TN "PrtScn_KeepAlive" /ENABLE >nul 2>&1
 echo.
 echo  ============================================
 echo   DONE - try it: press PrintScreen now.
-echo   Files land in: %%USERPROFILE%%\Pictures\Screenshots
+echo   Files land in: %USERPROFILE%\Pictures\Screenshots
 echo  ============================================
 if not defined AUTO pause
 exit /b 0
